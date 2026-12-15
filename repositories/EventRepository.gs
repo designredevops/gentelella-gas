@@ -1,26 +1,11 @@
 const EventRepository = {
-  findAll() {
-    return SheetRepository.getAllRecords(Config.SHEETS.EVENTS, Config.EVENT_HEADERS)
-      .map(r => {
-        const copy = Object.assign({}, r);
-        delete copy._rowIndex;
-        return copy;
-      });
-  },
-
+  all() { return SheetRepository.all(Config.SHEETS.EVENTS, Config.HEADERS.EVENTS); },
   findById(id) {
-    return this.findAll().find(ev => String(ev.id) === String(id)) || null;
+    const e = this.all().find(x => String(x.id) === String(id));
+    if (e) delete e._row;
+    return e || null;
   },
-
-  create(eventRecord) {
-    return SheetRepository.appendRecord(Config.SHEETS.EVENTS, Config.EVENT_HEADERS, eventRecord);
-  },
-
-  update(id, patchObj) {
-    return SheetRepository.updateRecordById(Config.SHEETS.EVENTS, Config.EVENT_HEADERS, id, patchObj);
-  },
-
-  remove(id) {
-    return SheetRepository.deleteRecordById(Config.SHEETS.EVENTS, Config.EVENT_HEADERS, id);
-  }
+  insert(e) { return SheetRepository.insert(Config.SHEETS.EVENTS, Config.HEADERS.EVENTS, e); },
+  update(id, e) { return SheetRepository.update(Config.SHEETS.EVENTS, Config.HEADERS.EVENTS, id, e); },
+  remove(id) { return SheetRepository.remove(Config.SHEETS.EVENTS, Config.HEADERS.EVENTS, id); }
 };

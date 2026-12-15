@@ -1,33 +1,25 @@
 const Config = Object.freeze({
-  APP_NAME: 'Gentelella v4 Calendar Hub',
-  SPREADSHEET_ID: '', // Laisser vide pour utiliser le classeur lié (getActiveSpreadsheet) ou renseigner l'ID
+  APP_NAME: 'ProjectHub',
+  // Renseigner l'ID du classeur. Vide = classeur lié au script.
+  SPREADSHEET_ID: '',
   SHEETS: Object.freeze({
+    PROJECTS: 'Projects',
+    MEMBERS: 'ProjectMembers',
     EVENTS: 'Events',
+    CONTACTS: 'Contacts',
     ACTIVITIES: 'Activities'
   }),
-  EVENT_HEADERS: Object.freeze([
-    'id',
-    'title',
-    'description',
-    'startDate',
-    'endDate',
-    'category',
-    'color',
-    'allDay',
-    'createdAt',
-    'updatedAt'
-  ]),
-  ACTIVITY_HEADERS: Object.freeze([
-    'id',
-    'action',
-    'eventId',
-    'summary',
-    'createdAt'
-  ]),
-  CATEGORIES: Object.freeze([
-    { key: 'work', label: 'Projet / Réunion', color: '#1abb9c' },
-    { key: 'deadline', label: 'Échéance / Livrable', color: '#e74c3c' },
-    { key: 'review', label: 'Revue / Démo', color: '#3498db' },
-    { key: 'personal', label: 'Personnel / Focus', color: '#9b59b6' }
-  ])
+  HEADERS: Object.freeze({
+    PROJECTS: ['id', 'ownerEmail', 'name', 'description', 'status', 'startDate', 'endDate', 'createdAt', 'updatedAt'],
+    MEMBERS: ['id', 'projectId', 'ownerEmail', 'memberEmail', 'role', 'createdAt'],
+    EVENTS: ['id', 'projectId', 'ownerEmail', 'title', 'description', 'startDate', 'endDate', 'category', 'color', 'allDay', 'createdAt', 'updatedAt'],
+    CONTACTS: ['id', 'ownerEmail', 'resourceName', 'displayName', 'givenName', 'familyName', 'email', 'phone', 'organization', 'importedAt'],
+    ACTIVITIES: ['id', 'ownerEmail', 'projectId', 'action', 'summary', 'createdAt']
+  }),
+  EVENT_CATEGORIES: [
+    { key: 'work', label: 'Projet / Réunion', color: '#0d6efd' },
+    { key: 'deadline', label: 'Échéance / Livrable', color: '#dc3545' },
+    { key: 'review', label: 'Revue / Démo', color: '#20c997' },
+    { key: 'personal', label: 'Personnel / Focus', color: '#6f42c1' }
+  ]
 });

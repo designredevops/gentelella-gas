@@ -1,75 +1,57 @@
 const SheetRepository = {
-  getSpreadsheet() {
-    if (Config.SPREADSHEET_ID) {
-      return SpreadsheetApp.openById(Config.SPREADSHEET_ID);
-    }
+  spreadsheet() {
+    if (Config.SPREADSHEET_ID) return SpreadsheetApp.openById(Config.SPREADSHEET_ID);
     const active = SpreadsheetApp.getActiveSpreadsheet();
-    if (!active) {
-      throw new Error('Aucun classeur Google Sheets lié. Renseignez Config.SPREADSHEET_ID.');
-    }
+    if (!active) throw new Error('Renseignez Config.SPREADSHEET_ID dans config/Config.gs.');
     return active;
   },
 
-  ensureSheet(sheetName, headers) {
-    const ss = this.getSpreadsheet();
-    let sheet = ss.getSheetByName(sheetName);
-    if (!sheet) {
-      sheet = ss.insertSheet(sheetName);
+  sheet(name, headers) {
+    const ss = this.spreadsheet();
+    let sh = ss.getSheetByName(name);
+    if (!sh) sh = ss.insertSheet(name);
+    if (sh.getLastRow() === 0) {
+      sh.getRange(1, 1, 1, headers.length).setValues([headers]);
+      sh.setFrozenRows(1);
+      sh.getRange(1, 1, 1, headers.length).setFontWeight('bold');
     }
-    if (sheet.getLastRow() === 0 && headers && headers.length > 0) {
-      sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
-      sheet.setFrozenRows(1);
-    }
-    return sheet;
+    return sh;
   },
 
-  getAllRecords(sheetName, headers) {
-    const sheet = this.ensureSheet(sheetName, headers);
-    const lastRow = sheet.getLastRow();
-    if (lastRow <= 1) return [];
-
-    const values = sheet.getRange(2, 1, lastRow - 1, headers.length).getValues();
-    return values
-      .filter(row => row.some(cell => cell !== '' && cell !== null))
-      .map((row, idx) => {
-        const record = { _rowIndex: idx + 2 };
-        headers.forEach((header, colIdx) => {
-          record[header] = row[colIdx];
-        });
-        return record;
+  all(name, headers) {
+    const sh = this.sheet(name, headers);
+    const n = sh.getLastRow();
+    if (n < 2) return [];
+    return sh.getRange(2, 1, n - 1, headers.length).getValues()
+      .filter(row => row.some(v => v !== '' && v !== null))
+      .map((row, i) => {
+        const obj = { _row: i + 2 };
+        headers.forEach((h, j) => obj[h] = row[j]);
+        return obj;
       });
   },
 
-  appendRecord(sheetName, headers, recordObj) {
-    const sheet = this.ensureSheet(sheetName, headers);
-    const row = headers.map(h => (recordObj[h] !== undefined && recordObj[h] !== null ? recordObj[h] : ''));
-    sheet.appendRow(row);
-    return recordObj;
+  insert(name, headers, record) {
+    const sh = this.sheet(name, headers);
+    sh.appendRow(headers.map(h => record[h] === undefined || record[h] === null ? '' : record[h]));
+    return record;
   },
 
-  updateRecordById(sheetName, headers, id, patchObj) {
-    const sheet = this.ensureSheet(sheetName, headers);
-    const records = this.getAllRecords(sheetName, headers);
-    const target = records.find(r => String(r.id) === String(id));
-    if (!target) {
-      throw new Error('Enregistrement introuvable pour id=' + id);
-    }
-
-    const updated = Object.assign({}, target, patchObj);
-    const row = headers.map(h => (updated[h] !== undefined && updated[h] !== null ? updated[h] : ''));
-    sheet.getRange(target._rowIndex, 1, 1, headers.length).setValues([row]);
-    delete updated._rowIndex;
-    return updated;
+  update(name, headers, id, patch) {
+    const sh = this.sheet(name, headers);
+    const found = this.all(name, headers).find(r => String(r.id) === String(id));
+    if (!found) throw new Error('Enregistrement introuvable.');
+    const merged = Object.assign({}, found, patch);
+    sh.getRange(found._row, 1, 1, headers.length).setValues([headers.map(h => merged[h] == null ? '' : merged[h])]);
+    delete merged._row;
+    return merged;
   },
 
-  deleteRecordById(sheetName, headers, id) {
-    const sheet = this.ensureSheet(sheetName, headers);
-    const records = this.getAllRecords(sheetName, headers);
-    const target = records.find(r => String(r.id) === String(id));
-    if (!target) {
-      return false;
-    }
-    sheet.deleteRow(target._rowIndex);
+  remove(name, headers, id) {
+    const sh = this.sheet(name, headers);
+    const found = this.all(name, headers).find(r => String(r.id) === String(id));
+    if (!found) return false;
+    sh.deleteRow(found._row);
     return true;
   }
 };
