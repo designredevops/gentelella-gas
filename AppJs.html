@@ -1,0 +1,140 @@
+<script>
+const state = {
+  bootstrap: null, projects: [], events: [], googleContacts: [], selectedContacts: new Set(),
+  month: new Date(new Date().getFullYear(), new Date().getMonth(), 1), editingEvent: null
+};
+const $ = id => document.getElementById(id);
+const projectModal = () => bootstrap.Modal.getOrCreateInstance($('projectModal'));
+const eventModal = () => bootstrap.Modal.getOrCreateInstance($('eventModal'));
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const call = (method, ...args) => new Promise((resolve,reject) => {
+  google.script.run.withSuccessHandler(resolve).withFailureHandler(e => reject(new Error(e && e.message || e)))[method](...args);
+});
+function alertUser(message, type='success') {
+  $('alertArea').innerHTML = `<div class="alert alert-${type} alert-dismissible fade show" role="alert">${esc(message)}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>`;
+}
+function showPage(name) {
+  document.querySelectorAll('.page-view').forEach(el => el.classList.add('d-none'));
+  $('page-'+name).classList.remove('d-none');
+  document.querySelectorAll('[data-page]').forEach(a => a.classList.toggle('active', a.dataset.page===name));
+  const labels = {dashboard:['Tableau de bord','Vue d’ensemble de vos projets'],projects:['Projets','Gestion de vos espaces de travail'],calendar:['Calendrier','Échéances et événements de vos projets'],contacts:['Mes contacts','Carnet personnel Google Contacts']};
+  $('pageTitle').textContent = labels[name][0]; $('pageSubtitle').textContent = labels[name][1];
+  $('quickCreateBtn').classList.toggle('d-none', name!=='projects');
+  if(name==='calendar') loadEvents();
+  if(name==='contacts') loadImportedContacts();
+}
+function toggleTheme() {
+  const root=document.documentElement; const dark=root.getAttribute('data-bs-theme')!=='dark';
+  root.setAttribute('data-bs-theme',dark?'dark':'light'); localStorage.setItem('ph-theme',dark?'dark':'light');
+  $('themeIcon').className=dark?'bi bi-sun':'bi bi-moon-stars';
+}
+function initTheme(){
+  const t=localStorage.getItem('ph-theme')||'light'; document.documentElement.setAttribute('data-bs-theme',t);
+  $('themeIcon').className=t==='dark'?'bi bi-sun':'bi bi-moon-stars';
+}
+async function refreshApp(){
+  try{
+    state.bootstrap=await call('apiBootstrap'); state.projects=state.bootstrap.projects||[];
+    $('currentUser').textContent=state.bootstrap.userEmail;
+    $('statProjects').textContent=state.bootstrap.stats.projects; $('statActive').textContent=state.bootstrap.stats.activeProjects;
+    $('statEvents').textContent=state.bootstrap.stats.upcomingEvents; $('statContacts').textContent=state.bootstrap.stats.importedContacts;
+    renderDashboard(); renderProjects(); populateProjectSelects();
+    if(!$('page-calendar').classList.contains('d-none')) await loadEvents();
+  }catch(e){alertUser(e.message,'danger');}
+}
+function renderDashboard(){
+  $('dashboardProjects').innerHTML=state.projects.slice(0,8).map(p=>`<tr><td><a href="#" onclick="showPage('projects');return false;">${esc(p.name)}</a><div class="small text-secondary">${esc(p.description)}</div></td><td>${statusBadge(p.status)}</td><td>${p.memberCount}</td></tr>`).join('')||'<tr><td colspan="3" class="text-center text-secondary p-4">Aucun projet. Créez votre premier projet.</td></tr>';
+  const ev=state.bootstrap.events||[];
+  $('dashboardEvents').innerHTML=ev.map(e=>`<li class="d-flex gap-2 mb-3"><span class="badge text-bg-primary align-self-start">${esc(e.startDate)}</span><div><strong>${esc(e.title)}</strong><div class="small text-secondary">${esc(projectName(e.projectId))}</div></div></li>`).join('')||'<li class="text-secondary">Aucune échéance à venir.</li>';
+}
+function statusBadge(s){const map={active:['Actif','success'],paused:['En pause','warning'],completed:['Terminé','secondary']};const x=map[s]||map.active;return `<span class="badge text-bg-${x[1]} status-pill">${x[0]}</span>`;}
+function projectName(id){const p=state.projects.find(x=>String(x.id)===String(id));return p?p.name:'Projet';}
+function renderProjects(){
+  $('projectsTable').innerHTML=state.projects.map(p=>`<tr><td><strong>${esc(p.name)}</strong>${p.isOwner?'<span class="badge text-bg-primary ms-2">Propriétaire</span>':'<span class="badge text-bg-secondary ms-2">Membre</span>'}</td><td class="text-secondary">${esc(p.description)}</td><td>${statusBadge(p.status)}</td><td>${p.memberCount}</td><td class="small">${esc(p.startDate||'—')} ${p.endDate?'→ '+esc(p.endDate):''}</td><td class="text-end text-nowrap">${p.isOwner?`<button class="btn btn-outline-secondary btn-sm" title="Modifier" onclick="editProject('${p.id}')"><i class="bi bi-pencil"></i></button> <button class="btn btn-outline-secondary btn-sm" title="Membres" onclick="showMembers('${p.id}')"><i class="bi bi-people"></i></button> <button class="btn btn-outline-danger btn-sm" title="Supprimer" onclick="deleteProject('${p.id}')"><i class="bi bi-trash"></i></button>`:`<span class="text-secondary small">Accès partagé</span>`}</td></tr>`).join('')||'<tr><td colspan="6" class="text-center text-secondary p-4">Aucun projet disponible.</td></tr>';
+}
+function populateProjectSelects(){
+  const opts=state.projects.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
+  $('eventProject').innerHTML=opts||'<option value="">Créez un projet d’abord</option>';
+  const current=$('eventProjectFilter').value;
+  $('eventProjectFilter').innerHTML='<option value="">Tous les projets</option>'+opts;
+  $('eventProjectFilter').value=current;
+}
+function openProjectModal(p){
+  $('projectForm').reset();$('projectId').value=p?p.id:'';$('projectModalTitle').textContent=p?'Modifier le projet':'Nouveau projet';
+  if(p){$('projectName').value=p.name;$('projectDescription').value=p.description;$('projectStatus').value=p.status;$('projectStart').value=p.startDate;$('projectEnd').value=p.endDate;}
+  projectModal().show();
+}
+function editProject(id){const p=state.projects.find(x=>x.id===id);if(p)openProjectModal(p);}
+async function saveProject(e){
+  e.preventDefault();
+  try{state.projects=await call('apiSaveProject',{id:$('projectId').value,name:$('projectName').value,description:$('projectDescription').value,status:$('projectStatus').value,startDate:$('projectStart').value,endDate:$('projectEnd').value});projectModal().hide();renderProjects();populateProjectSelects();await refreshApp();alertUser('Projet enregistré.');}
+  catch(err){alertUser(err.message,'danger');}
+}
+async function deleteProject(id){
+  const p=state.projects.find(x=>x.id===id);if(!p||!confirm(`Supprimer le projet « ${p.name} » et ses événements/membres ?`))return;
+  try{state.projects=await call('apiDeleteProject',id);$('membersCard').classList.add('d-none');renderProjects();populateProjectSelects();await refreshApp();alertUser('Projet supprimé.');}catch(e){alertUser(e.message,'danger');}
+}
+async function showMembers(id){
+  const p=state.projects.find(x=>x.id===id);if(!p)return;
+  $('membersCard').classList.remove('d-none');$('membersTitle').textContent='Membres — '+p.name;$('memberProjectId').value=id;
+  try{const ms=await call('apiListMembers',id);$('membersList').innerHTML=ms.map(m=>`<div class="d-flex justify-content-between border-top py-2"><span>${esc(m.memberEmail)} <span class="badge text-bg-light">${m.role==='editor'?'Éditeur':'Lecteur'}</span></span><button class="btn btn-sm btn-outline-danger" onclick="removeMember('${id}','${m.id}')"><i class="bi bi-x"></i></button></div>`).join('')||'<p class="text-secondary mb-0">Aucun membre ajouté.</p>';$('membersCard').scrollIntoView({behavior:'smooth'});}catch(e){alertUser(e.message,'danger');}
+}
+async function addMember(e){e.preventDefault();try{const id=$('memberProjectId').value;await call('apiAddMember',id,$('memberEmail').value,$('memberRole').value);$('memberEmail').value='';await showMembers(id);await refreshApp();alertUser('Membre ajouté.');}catch(err){alertUser(err.message,'danger');}}
+async function removeMember(id,mid){if(!confirm('Retirer ce membre du projet ?'))return;try{await call('apiRemoveMember',id,mid);await showMembers(id);await refreshApp();}catch(e){alertUser(e.message,'danger');}}
+async function loadEvents(){
+  try{state.events=await call('apiListEvents',{projectId:$('eventProjectFilter').value});renderCalendar();renderEventsTable();}
+  catch(e){alertUser(e.message,'danger');}
+}
+function renderCalendar(){
+  const y=state.month.getFullYear(),m=state.month.getMonth();$('calendarMonth').textContent=new Intl.DateTimeFormat('fr-FR',{month:'long',year:'numeric'}).format(state.month);
+  const first=new Date(y,m,1),offset=(first.getDay()+6)%7,start=new Date(y,m,1-offset),today=new Date();
+  const cells=[];
+  for(let i=0;i<42;i++){const d=new Date(start);d.setDate(start.getDate()+i);const iso=localIso(d);const dayEvents=state.events.filter(e=>iso>=e.startDate&&iso<=e.endDate);
+    cells.push(`<div class="calendar-day ${d.getMonth()!==m?'muted':''} ${localIso(today)===iso?'today':''}"><div class="calendar-day-number">${d.getDate()}</div>${dayEvents.slice(0,3).map(e=>`<button class="calendar-event" style="background:${esc(e.color)}" onclick="editEvent('${e.id}')">${esc(e.title)}</button>`).join('')}${dayEvents.length>3?`<div class="small text-secondary">+${dayEvents.length-3}</div>`:''}</div>`);
+  }
+  $('calendarGrid').innerHTML=cells.join('');
+}
+function localIso(d){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
+function changeMonth(n){state.month=new Date(state.month.getFullYear(),state.month.getMonth()+n,1);renderCalendar();}
+function goToday(){state.month=new Date(new Date().getFullYear(),new Date().getMonth(),1);renderCalendar();}
+function renderEventsTable(){
+  $('eventsTable').innerHTML=state.events.map(e=>`<tr><td class="text-nowrap">${esc(e.startDate)}${e.endDate!==e.startDate?' → '+esc(e.endDate):''}</td><td><strong>${esc(e.title)}</strong><div class="small text-secondary">${esc(e.description)}</div></td><td>${esc(projectName(e.projectId))}</td><td><span class="badge" style="background:${esc(e.color)}">${esc(e.category)}</span></td><td class="text-end"><button class="btn btn-sm btn-outline-secondary" onclick="editEvent('${e.id}')"><i class="bi bi-pencil"></i></button></td></tr>`).join('')||'<tr><td colspan="5" class="text-center text-secondary p-3">Aucun événement.</td></tr>';
+}
+function openEventModal(ev){
+  $('eventForm').reset();$('eventId').value=ev?ev.id:'';$('eventModalTitle').textContent=ev?'Modifier l’événement':'Nouvel événement';
+  $('deleteEventBtn').classList.toggle('d-none',!ev);
+  if(ev){$('eventProject').value=ev.projectId;$('eventTitle').value=ev.title;$('eventDescription').value=ev.description;$('eventStart').value=ev.startDate;$('eventEnd').value=ev.endDate;$('eventAllDay').checked=ev.allDay;}
+  else{$('eventStart').value=localIso(new Date());$('eventEnd').value=$('eventStart').value;}
+  state.editingEvent=ev||null;eventModal().show();
+}
+function editEvent(id){const ev=state.events.find(x=>x.id===id);if(ev)openEventModal(ev);}
+async function saveEvent(e){
+  e.preventDefault();try{await call('apiSaveEvent',{id:$('eventId').value,projectId:$('eventProject').value,title:$('eventTitle').value,description:$('eventDescription').value,startDate:$('eventStart').value,endDate:$('eventEnd').value||$('eventStart').value,allDay:$('eventAllDay').checked});eventModal().hide();await loadEvents();await refreshApp();alertUser('Événement enregistré.');}catch(err){alertUser(err.message,'danger');}
+}
+async function deleteCurrentEvent(){const ev=state.editingEvent;if(!ev||!confirm('Supprimer cet événement ?'))return;try{await call('apiDeleteEvent',ev.id);eventModal().hide();await loadEvents();await refreshApp();alertUser('Événement supprimé.');}catch(e){alertUser(e.message,'danger');}}
+async function loadGoogleContacts(){
+  $('googleContactsTable').innerHTML='<tr><td colspan="6" class="text-center p-4"><span class="spinner-border spinner-border-sm me-2"></span>Lecture de Google Contacts…</td></tr>';
+  try{state.googleContacts=await call('apiListGoogleContacts',$('googleContactSearch').value);state.selectedContacts.clear();renderGoogleContacts();alertUser(`${state.googleContacts.length} contacts trouvés dans votre compte Google.`,'info');}
+  catch(e){$('googleContactsTable').innerHTML=`<tr><td colspan="6" class="text-danger p-3">${esc(e.message)}</td></tr>`;}
+}
+function filterGoogleContacts(){
+  const q=$('googleContactSearch').value.toLowerCase();renderGoogleContacts(q);
+}
+function renderGoogleContacts(query=''){
+  const list=state.googleContacts.filter(c=>(c.displayName+' '+c.email+' '+c.phone+' '+c.organization).toLowerCase().includes(query));
+  $('googleContactsTable').innerHTML=list.map(c=>`<tr class="${c.alreadyImported?'contact-row-imported':''}"><td><input class="form-check-input google-contact-check" type="checkbox" data-resource="${esc(c.resourceName)}" ${c.alreadyImported?'disabled':''} ${state.selectedContacts.has(c.resourceName)?'checked':''} onchange="selectGoogleContact('${esc(c.resourceName)}',this.checked)"></td><td>${esc(c.displayName)}</td><td>${esc(c.email)}</td><td>${esc(c.phone)}</td><td>${esc(c.organization)}</td><td>${c.alreadyImported?'<span class="badge text-bg-success">Importé</span>':'<span class="badge text-bg-secondary">Disponible</span>'}</td></tr>`).join('')||'<tr><td colspan="6" class="text-center text-secondary p-3">Aucun contact correspondant.</td></tr>';
+  $('importContactsBtn').disabled=state.selectedContacts.size===0;
+}
+function selectGoogleContact(resource,checked){if(checked)state.selectedContacts.add(resource);else state.selectedContacts.delete(resource);$('importContactsBtn').disabled=state.selectedContacts.size===0;}
+function toggleAllContacts(checked){state.googleContacts.filter(c=>!c.alreadyImported).forEach(c=>checked?state.selectedContacts.add(c.resourceName):state.selectedContacts.delete(c.resourceName));filterGoogleContacts();}
+async function importSelectedContacts(){
+  const selected=state.googleContacts.filter(c=>state.selectedContacts.has(c.resourceName));
+  try{const result=await call('apiImportGoogleContacts',selected);state.selectedContacts.clear();state.googleContacts=await call('apiListGoogleContacts',$('googleContactSearch').value);renderGoogleContacts();renderImportedContacts(result.contacts);$('statContacts').textContent=result.contacts.length;alertUser(`${result.imported} contact(s) importé(s).`);}
+  catch(e){alertUser(e.message,'danger');}
+}
+async function loadImportedContacts(){try{renderImportedContacts(await call('apiListImportedContacts'));}catch(e){alertUser(e.message,'danger');}}
+function renderImportedContacts(list){
+  $('importedContactsTable').innerHTML=list.map(c=>`<tr><td>${esc(c.displayName)}</td><td>${esc(c.email)}</td><td>${esc(c.phone)}</td><td>${esc(c.organization)}</td><td class="small">${esc(String(c.importedAt||'').slice(0,10))}</td></tr>`).join('')||'<tr><td colspan="5" class="text-center text-secondary p-3">Aucun contact importé.</td></tr>';
+}
+document.addEventListener('DOMContentLoaded',()=>{initTheme();refreshApp();});
+</script>

@@ -1,0 +1,12 @@
+<section id="page-dashboard" class="page-view">
+  <div class="row g-3 mb-3">
+    <div class="col-12 col-sm-6 col-xl-3"><div class="small-box text-bg-primary"><div class="inner"><h3 id="statProjects">0</h3><p>Mes projets</p></div><i class="small-box-icon bi bi-kanban"></i><a href="#" class="small-box-footer" onclick="showPage('projects');return false;">Voir les projets <i class="bi bi-arrow-right"></i></a></div></div>
+    <div class="col-12 col-sm-6 col-xl-3"><div class="small-box text-bg-success"><div class="inner"><h3 id="statActive">0</h3><p>Projets actifs</p></div><i class="small-box-icon bi bi-check2-circle"></i><a href="#" class="small-box-footer" onclick="showPage('projects');return false;">Consulter <i class="bi bi-arrow-right"></i></a></div></div>
+    <div class="col-12 col-sm-6 col-xl-3"><div class="small-box text-bg-warning"><div class="inner"><h3 id="statEvents">0</h3><p>Échéances à venir</p></div><i class="small-box-icon bi bi-calendar-event"></i><a href="#" class="small-box-footer" onclick="showPage('calendar');return false;">Calendrier <i class="bi bi-arrow-right"></i></a></div></div>
+    <div class="col-12 col-sm-6 col-xl-3"><div class="small-box text-bg-info"><div class="inner"><h3 id="statContacts">0</h3><p>Contacts importés</p></div><i class="small-box-icon bi bi-people"></i><a href="#" class="small-box-footer" onclick="showPage('contacts');return false;">Mes contacts <i class="bi bi-arrow-right"></i></a></div></div>
+  </div>
+  <div class="row g-3">
+    <div class="col-lg-7"><div class="card"><div class="card-header"><h3 class="card-title">Mes projets récents</h3><div class="card-tools"><button class="btn btn-tool" onclick="showPage('projects')"><i class="bi bi-arrow-up-right"></i></button></div></div><div class="card-body p-0"><div class="table-responsive"><table class="table table-hover mb-0"><thead><tr><th>Projet</th><th>Statut</th><th>Membres</th></tr></thead><tbody id="dashboardProjects"><tr><td colspan="3" class="text-center text-secondary p-4">Chargement…</td></tr></tbody></table></div></div></div></div>
+    <div class="col-lg-5"><div class="card"><div class="card-header"><h3 class="card-title">Prochaines échéances</h3></div><div class="card-body"><ul class="list-unstyled mb-0" id="dashboardEvents"><li class="text-secondary">Chargement…</li></ul></div></div></div>
+  </div>
+</section>

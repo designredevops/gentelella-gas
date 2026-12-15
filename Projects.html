@@ -1,0 +1,10 @@
+<section id="page-projects" class="page-view d-none">
+  <div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2"><h3 class="card-title">Tous mes projets</h3><button class="btn btn-primary btn-sm" onclick="openProjectModal()"><i class="bi bi-plus-lg"></i> Ajouter un projet</button></div>
+    <div class="card-body"><div class="table-responsive"><table class="table table-hover align-middle"><thead><tr><th>Nom</th><th>Description</th><th>Statut</th><th>Membres</th><th>Dates</th><th class="text-end">Actions</th></tr></thead><tbody id="projectsTable"><tr><td colspan="6" class="text-center text-secondary">Chargement…</td></tr></tbody></table></div></div>
+  </div>
+  <div class="card d-none" id="membersCard"><div class="card-header"><h3 class="card-title" id="membersTitle">Membres du projet</h3></div><div class="card-body">
+    <form class="row g-2 mb-3" onsubmit="addMember(event)"><input type="hidden" id="memberProjectId"><div class="col-md-7"><input class="form-control form-control-sm" id="memberEmail" type="email" placeholder="utilisateur@exemple.com" required></div><div class="col-md-3"><select class="form-select form-select-sm" id="memberRole"><option value="viewer">Lecteur</option><option value="editor">Éditeur</option></select></div><div class="col-md-2"><button class="btn btn-outline-primary btn-sm w-100">Ajouter</button></div></form>
+    <div id="membersList"></div>
+  </div></div>
+</section>

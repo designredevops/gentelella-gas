@@ -1,0 +1,11 @@
+<section id="page-contacts" class="page-view d-none">
+  <div class="alert alert-info"><i class="bi bi-shield-lock me-1"></i> Chaque utilisateur consulte <strong>son propre carnet Google Contacts</strong>. Rien n'est importé sans sélection et validation.</div>
+  <div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2"><h3 class="card-title">Importer depuis Google Contacts</h3><button class="btn btn-outline-primary btn-sm" onclick="loadGoogleContacts()"><i class="bi bi-arrow-repeat"></i> Charger mes contacts Google</button></div>
+    <div class="card-body">
+      <div class="row g-2 mb-3"><div class="col-md-8"><input class="form-control form-control-sm" id="googleContactSearch" placeholder="Filtrer par nom, e-mail, téléphone…" oninput="filterGoogleContacts()"></div><div class="col-md-4 text-md-end"><button class="btn btn-primary btn-sm" id="importContactsBtn" onclick="importSelectedContacts()" disabled><i class="bi bi-download"></i> Importer la sélection</button></div></div>
+      <div class="table-responsive"><table class="table table-sm table-hover align-middle"><thead><tr><th><input type="checkbox" class="form-check-input" id="selectAllContacts" onchange="toggleAllContacts(this.checked)"></th><th>Nom</th><th>E-mail</th><th>Téléphone</th><th>Organisation</th><th>État</th></tr></thead><tbody id="googleContactsTable"><tr><td colspan="6" class="text-center text-secondary p-4">Cliquez sur « Charger mes contacts Google ».</td></tr></tbody></table></div>
+    </div>
+  </div>
+  <div class="card"><div class="card-header"><h3 class="card-title">Mes contacts importés</h3></div><div class="card-body p-0"><div class="table-responsive"><table class="table table-hover mb-0"><thead><tr><th>Nom</th><th>E-mail</th><th>Téléphone</th><th>Organisation</th><th>Importé le</th></tr></thead><tbody id="importedContactsTable"></tbody></table></div></div></div>
+</section>

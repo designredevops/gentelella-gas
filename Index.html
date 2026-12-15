@@ -2,13 +2,13 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <?!= include('views/partials/Head'); ?>
-  <?!= include('views/partials/Styles'); ?>
+  <?!= include('Head'); ?>
+  <?!= include('Styles'); ?>
 </head>
 <body class="layout-fixed sidebar-expand-lg bg-body-tertiary">
 <div class="app-wrapper">
-  <?!= include('views/partials/Navbar'); ?>
-  <?!= include('views/partials/Sidebar'); ?>
+  <?!= include('Navbar'); ?>
+  <?!= include('Sidebar'); ?>
   <main class="app-main">
     <div class="app-content-header">
       <div class="container-fluid d-flex justify-content-between align-items-center flex-wrap gap-2">
@@ -21,19 +21,19 @@
     </div>
     <div class="app-content"><div class="container-fluid">
       <div id="alertArea"></div>
-      <?!= include('views/partials/Dashboard'); ?>
-      <?!= include('views/partials/Projects'); ?>
-      <?!= include('views/partials/Calendar'); ?>
-      <?!= include('views/partials/Contacts'); ?>
+      <?!= include('Dashboard'); ?>
+      <?!= include('Projects'); ?>
+      <?!= include('Calendar'); ?>
+      <?!= include('Contacts'); ?>
     </div></div>
   </main>
   <footer class="app-footer"><strong>ProjectHub</strong> · Google Apps Script · AdminLTE 4.10.5</footer>
 </div>
-<?!= include('views/partials/Modals'); ?>
+<?!= include('Modals'); ?>
 <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.8/dist/umd/popper.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/js/bootstrap.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/overlayscrollbars@2.17.1/browser/overlayscrollbars.browser.es6.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/admin-lte@4.10.5/dist/js/adminlte.min.js"></script>
-<?!= include('views/partials/AppJs'); ?>
+<?!= include('AppJs'); ?>
 </body>
 </html>

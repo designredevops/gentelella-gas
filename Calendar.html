@@ -1,0 +1,14 @@
+<section id="page-calendar" class="page-view d-none">
+  <div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <h3 class="card-title">Calendrier des projets</h3>
+      <div class="d-flex gap-2"><select class="form-select form-select-sm" id="eventProjectFilter" onchange="loadEvents()" style="max-width:220px"><option value="">Tous les projets</option></select><button class="btn btn-primary btn-sm" onclick="openEventModal()"><i class="bi bi-plus-lg"></i> Nouvel événement</button></div>
+    </div>
+    <div class="card-body">
+      <div class="d-flex justify-content-between align-items-center mb-3"><div class="btn-group btn-group-sm"><button class="btn btn-outline-secondary" onclick="changeMonth(-1)"><i class="bi bi-chevron-left"></i></button><button class="btn btn-outline-secondary" onclick="goToday()">Aujourd'hui</button><button class="btn btn-outline-secondary" onclick="changeMonth(1)"><i class="bi bi-chevron-right"></i></button></div><h5 class="mb-0" id="calendarMonth"></h5><span></span></div>
+      <div class="calendar-grid calendar-weekdays"><div>Lun</div><div>Mar</div><div>Mer</div><div>Jeu</div><div>Ven</div><div>Sam</div><div>Dim</div></div>
+      <div class="calendar-grid" id="calendarGrid"></div>
+    </div>
+  </div>
+  <div class="card"><div class="card-header"><h3 class="card-title">Liste des événements</h3></div><div class="card-body p-0"><div class="table-responsive"><table class="table table-hover mb-0"><thead><tr><th>Date</th><th>Événement</th><th>Projet</th><th>Catégorie</th><th></th></tr></thead><tbody id="eventsTable"></tbody></table></div></div></div>
+</section>
