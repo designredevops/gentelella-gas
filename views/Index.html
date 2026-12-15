@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Calendrier | Gentelella v4 Calendar Hub</title>
+
+    <!-- Script anti-flash du thème (clair / sombre) -->
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('gl_v4_theme');
+          var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var theme = saved || (prefersDark ? 'dark' : 'light');
+          document.documentElement.setAttribute('data-theme', theme);
+          document.documentElement.setAttribute('data-bs-theme', theme);
+        } catch (e) {}
+      })();
+    </script>
+
+    <!-- Bootstrap 5.3 CSS + Bootstrap Icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+
+    <?!= include('views/Includes/Styles'); ?>
+  </head>
+
+  <body class="gl-shell">
+    <div class="gl-layout" id="glLayout">
+
+      <!-- Sidebar Gentelella v4 -->
+      <aside class="gl-sidebar" id="glSidebar" aria-label="Navigation principale">
+        <div class="gl-brand">
+          <a href="#" class="gl-brand-link" id="brandResetBtn">
+            <span class="gl-brand-mark"><i class="bi bi-calendar3-week-fill"></i></span>
+            <span class="gl-brand-text">Gentelella <strong>v4</strong></span>
+          </a>
+        </div>
+
+        <div class="gl-user-card">
+          <div class="gl-user-avatar"><i class="bi bi-person-check"></i></div>
+          <div class="gl-user-meta">
+            <span class="gl-user-label">Session active</span>
+            <div class="gl-user-email" id="userEmailLabel">Chargement...</div>
+          </div>
+        </div>
+
+        <div class="gl-nav-section">
+          <div class="gl-nav-title">Calendrier</div>
+          <ul class="gl-nav-list">
+            <li>
+              <a href="#" class="gl-nav-item active" id="navCalBtn">
+                <i class="bi bi-calendar3"></i>
+                <span>Vue mensuelle</span>
+              </a>
+            </li>
+            <li>
+              <a href="#" class="gl-nav-item" id="navNewEventBtn">
+                <i class="bi bi-plus-circle"></i>
+                <span>Nouvel événement</span>
+              </a>
+            </li>
+            <li>
+              <a href="#" class="gl-nav-item" id="navTodayBtn">
+                <i class="bi bi-clock-history"></i>
+                <span>Aujourd'hui</span>
+              </a>
+            </li>
+          </ul>
+        </div>
+
+        <div class="gl-nav-section">
+          <div class="gl-nav-title">Catégories</div>
+          <ul class="gl-nav-list" id="categoryFilterList">
+            <li>
+              <a href="#" class="gl-nav-item gl-cat-filter active" data-cat="all">
+                <span class="gl-dot" style="background: var(--gl-primary);"></span>
+                <span>Toutes les catégories</span>
+              </a>
+            </li>
+          </ul>
+        </div>
+      </aside>
+
+      <!-- Zone droite : Topbar + Contenu + Footer -->
+      <div class="gl-main-wrapper">
+        <header class="gl-topbar">
+          <div class="gl-topbar-left">
+            <button type="button" class="gl-icon-btn" id="sidebarToggleBtn" aria-label="Basculer le menu">
+              <i class="bi bi-list"></i>
+            </button>
+            <nav aria-label="Fil d'ariane">
+              <ol class="breadcrumb gl-breadcrumb mb-0">
+                <li class="breadcrumb-item"><a href="#">Accueil</a></li>
+                <li class="breadcrumb-item active" aria-current="page">Calendrier</li>
+              </ol>
+            </nav>
+          </div>
+
+          <div class="gl-topbar-right">
+            <button type="button" class="gl-icon-btn" id="themeToggleBtn" title="Basculer thème clair/sombre" aria-label="Basculer thème clair/sombre">
+              <i class="bi bi-moon-stars" id="themeIcon"></i>
+            </button>
+            <button type="button" class="btn btn-primary btn-sm gl-btn-primary" id="topbarAddBtn">
+              <i class="bi bi-plus-lg me-1"></i> Ajouter un événement
+            </button>
+          </div>
+        </header>
+
+        <main class="gl-content">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+            <div>
+              <h1 class="gl-page-title mb-0">Calendrier des projets &amp; événements</h1>
+              <small class="text-secondary">Architecture Gentelella v4 + Bootstrap 5 · Stockage Google Sheets</small>
+            </div>
+
+            <div class="input-group gl-search-box">
+              <span class="input-group-text"><i class="bi bi-search"></i></span>
+              <input type="search" id="searchInput" class="form-control" placeholder="Rechercher un événement..." />
+              <button class="btn btn-outline-secondary" type="button" id="btnSearch">Filtrer</button>
+            </div>
+          </div>
+
+          <div id="statusAlert" class="alert alert-info d-none py-2 px-3 mb-3" role="alert"></div>
+
+          <div class="row g-3">
+            <!-- Grille calendrier -->
+            <div class="col-xl-9 col-lg-8">
+              <section class="gl-card">
+                <div class="gl-card-header">
+                  <h2 class="gl-card-title" id="currentMonthLabel">Mois en cours</h2>
+                  <div class="btn-group" role="group" aria-label="Navigation du calendrier">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" id="btnPrevMonth" title="Mois précédent">
+                      <i class="bi bi-chevron-left"></i>
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" id="btnToday">Aujourd'hui</button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" id="btnNextMonth" title="Mois suivant">
+                      <i class="bi bi-chevron-right"></i>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="gl-card-body">
+                  <div class="gl-cal-header">
+                    <div>Lun</div>
+                    <div>Mar</div>
+                    <div>Mer</div>
+                    <div>Jeu</div>
+                    <div>Ven</div>
+                    <div>Sam</div>
+                    <div>Dim</div>
+                  </div>
+                  <div id="calendarGrid" class="gl-cal-grid"></div>
+                </div>
+              </section>
+            </div>
+
+            <!-- Panneaux latéraux -->
+            <div class="col-xl-3 col-lg-4">
+              <section class="gl-card mb-3">
+                <div class="gl-card-header">
+                  <h2 class="gl-card-title">Événements filtrés</h2>
+                </div>
+                <div class="gl-card-body">
+                  <ul id="upcomingList" class="gl-list"></ul>
+                </div>
+              </section>
+
+              <section class="gl-card">
+                <div class="gl-card-header">
+                  <h2 class="gl-card-title">Activité récente</h2>
+                </div>
+                <div class="gl-card-body">
+                  <ul id="activityList" class="gl-list"></ul>
+                </div>
+              </section>
+            </div>
+          </div>
+        </main>
+
+        <footer class="gl-footer">
+          <span>Gentelella v4 + Bootstrap 5 · Google Apps Script</span>
+          <span>Synchronisé avec Google Sheets</span>
+        </footer>
+      </div>
+    </div>
+
+    <!-- Modale Bootstrap 5 : Création / Édition -->
+    <div class="modal fade" id="eventModal" tabindex="-1" aria-labelledby="eventModalLabel" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content gl-modal-content">
+          <form id="eventForm">
+            <div class="modal-header">
+              <h5 class="modal-title" id="eventModalLabel">Nouvel événement</h5>
+              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+            </div>
+
+            <div class="modal-body">
+              <input type="hidden" id="eventId" />
+
+              <div class="mb-3">
+                <label for="eventTitle" class="form-label">Titre *</label>
+                <input type="text" class="form-control" id="eventTitle" required placeholder="Ex. Revue de sprint" />
+              </div>
+
+              <div class="mb-3">
+                <label for="eventCategory" class="form-label">Catégorie</label>
+                <select class="form-select" id="eventCategory"></select>
+              </div>
+
+              <div class="row g-2 mb-3">
+                <div class="col-sm-6">
+                  <label for="eventStartDate" class="form-label">Date de début *</label>
+                  <input type="date" class="form-control" id="eventStartDate" required />
+                </div>
+                <div class="col-sm-6">
+                  <label for="eventEndDate" class="form-label">Date de fin</label>
+                  <input type="date" class="form-control" id="eventEndDate" />
+                </div>
+              </div>
+
+              <div class="mb-2">
+                <label for="eventDescription" class="form-label">Description</label>
+                <textarea class="form-control" id="eventDescription" rows="3" placeholder="Notes, participants, lien..."></textarea>
+              </div>
+            </div>
+
+            <div class="modal-footer justify-content-between">
+              <div>
+                <button type="button" class="btn btn-outline-danger btn-sm d-none" id="btnDeleteEvent">
+                  <i class="bi bi-trash me-1"></i> Supprimer
+                </button>
+              </div>
+              <div class="d-flex gap-2">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Annuler</button>
+                <button type="submit" class="btn btn-primary btn-sm gl-btn-primary" id="btnSaveEvent">Enregistrer</button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bootstrap 5 Bundle JS (inclut Popper, sans jQuery) -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+    <?!= include('views/Includes/AppJs'); ?>
+  </body>
+</html>

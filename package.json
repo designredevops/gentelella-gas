@@ -1,0 +1,10 @@
+{
+  "name": "gentelella-v4-calendar-hub",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "push": "clasp push",
+    "pull": "clasp pull",
+    "open": "clasp open"
+  }
+}
