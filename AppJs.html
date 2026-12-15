@@ -1,11 +1,13 @@
 <script>
 const state = {
-  bootstrap: null, projects: [], events: [], googleContacts: [], selectedContacts: new Set(),
+  bootstrap: null, projects: [], events: [], contacts: [],
+  googleContacts: [], googleContactsLoaded: false, googleContactsLoading: false,
   month: new Date(new Date().getFullYear(), new Date().getMonth(), 1), editingEvent: null
 };
 const $ = id => document.getElementById(id);
 const projectModal = () => bootstrap.Modal.getOrCreateInstance($('projectModal'));
 const eventModal = () => bootstrap.Modal.getOrCreateInstance($('eventModal'));
+const contactUserModal = () => bootstrap.Modal.getOrCreateInstance($('contactUserModal'));
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const call = (method, ...args) => new Promise((resolve,reject) => {
   google.script.run.withSuccessHandler(resolve).withFailureHandler(e => reject(new Error(e && e.message || e)))[method](...args);
@@ -17,11 +19,16 @@ function showPage(name) {
   document.querySelectorAll('.page-view').forEach(el => el.classList.add('d-none'));
   $('page-'+name).classList.remove('d-none');
   document.querySelectorAll('[data-page]').forEach(a => a.classList.toggle('active', a.dataset.page===name));
-  const labels = {dashboard:['Tableau de bord','Vue d’ensemble de vos projets'],projects:['Projets','Gestion de vos espaces de travail'],calendar:['Calendrier','Échéances et événements de vos projets'],contacts:['Mes contacts','Carnet personnel Google Contacts']};
+  const labels = {
+    dashboard:['Tableau de bord','Vue d’ensemble de vos projets'],
+    projects:['Projets','Gestion de vos espaces de travail'],
+    calendar:['Calendrier','Échéances et événements de vos projets'],
+    contacts:['Utilisateurs projet','Gestion des contacts et utilisateurs']
+  };
   $('pageTitle').textContent = labels[name][0]; $('pageSubtitle').textContent = labels[name][1];
   $('quickCreateBtn').classList.toggle('d-none', name!=='projects');
   if(name==='calendar') loadEvents();
-  if(name==='contacts') loadImportedContacts();
+  if(name==='contacts') loadContactsUsers();
 }
 function toggleTheme() {
   const root=document.documentElement; const dark=root.getAttribute('data-bs-theme')!=='dark';
@@ -40,6 +47,7 @@ async function refreshApp(){
     $('statEvents').textContent=state.bootstrap.stats.upcomingEvents; $('statContacts').textContent=state.bootstrap.stats.importedContacts;
     renderDashboard(); renderProjects(); populateProjectSelects();
     if(!$('page-calendar').classList.contains('d-none')) await loadEvents();
+    if(!$('page-contacts').classList.contains('d-none')) await loadContactsUsers();
   }catch(e){alertUser(e.message,'danger');}
 }
 function renderDashboard(){
@@ -112,29 +120,228 @@ async function saveEvent(e){
   e.preventDefault();try{await call('apiSaveEvent',{id:$('eventId').value,projectId:$('eventProject').value,title:$('eventTitle').value,description:$('eventDescription').value,startDate:$('eventStart').value,endDate:$('eventEnd').value||$('eventStart').value,allDay:$('eventAllDay').checked});eventModal().hide();await loadEvents();await refreshApp();alertUser('Événement enregistré.');}catch(err){alertUser(err.message,'danger');}
 }
 async function deleteCurrentEvent(){const ev=state.editingEvent;if(!ev||!confirm('Supprimer cet événement ?'))return;try{await call('apiDeleteEvent',ev.id);eventModal().hide();await loadEvents();await refreshApp();alertUser('Événement supprimé.');}catch(e){alertUser(e.message,'danger');}}
-async function loadGoogleContacts(){
-  $('googleContactsTable').innerHTML='<tr><td colspan="6" class="text-center p-4"><span class="spinner-border spinner-border-sm me-2"></span>Lecture de Google Contacts…</td></tr>';
-  try{state.googleContacts=await call('apiListGoogleContacts',$('googleContactSearch').value);state.selectedContacts.clear();renderGoogleContacts();alertUser(`${state.googleContacts.length} contacts trouvés dans votre compte Google.`,'info');}
-  catch(e){$('googleContactsTable').innerHTML=`<tr><td colspan="6" class="text-danger p-3">${esc(e.message)}</td></tr>`;}
+
+/* --- Contacts / Utilisateurs projet --- */
+function computeAbbreviation(name){
+  const parts=String(name||'').trim().split(/\s+/).filter(Boolean);
+  if(!parts.length) return '';
+  if(parts.length===1) return parts[0].slice(0,3).toUpperCase();
+  return (parts[0][0]+parts.slice(1).join('').slice(0,2)).toUpperCase();
 }
-function filterGoogleContacts(){
-  const q=$('googleContactSearch').value.toLowerCase();renderGoogleContacts(q);
+
+function contactStatusBadge(status){
+  if(status==='pending') return '<span class="badge bg-warning text-dark">En attente</span>';
+  if(status==='inactive') return '<span class="badge bg-secondary">Inactif</span>';
+  return '<span class="badge bg-success">Actif</span>';
 }
-function renderGoogleContacts(query=''){
-  const list=state.googleContacts.filter(c=>(c.displayName+' '+c.email+' '+c.phone+' '+c.organization).toLowerCase().includes(query));
-  $('googleContactsTable').innerHTML=list.map(c=>`<tr class="${c.alreadyImported?'contact-row-imported':''}"><td><input class="form-check-input google-contact-check" type="checkbox" data-resource="${esc(c.resourceName)}" ${c.alreadyImported?'disabled':''} ${state.selectedContacts.has(c.resourceName)?'checked':''} onchange="selectGoogleContact('${esc(c.resourceName)}',this.checked)"></td><td>${esc(c.displayName)}</td><td>${esc(c.email)}</td><td>${esc(c.phone)}</td><td>${esc(c.organization)}</td><td>${c.alreadyImported?'<span class="badge text-bg-success">Importé</span>':'<span class="badge text-bg-secondary">Disponible</span>'}</td></tr>`).join('')||'<tr><td colspan="6" class="text-center text-secondary p-3">Aucun contact correspondant.</td></tr>';
-  $('importContactsBtn').disabled=state.selectedContacts.size===0;
+
+async function loadContactsUsers(){
+  try{
+    state.contacts=await call('apiListImportedContacts');
+    updateContactRoleFilter();
+    renderContactsStats();
+    renderContactsTable();
+    $('statContacts').textContent=state.contacts.length;
+  }catch(e){
+    $('contactsUsersTable').innerHTML=`<tr><td colspan="6" class="text-danger p-3">${esc(e.message)}</td></tr>`;
+  }
 }
-function selectGoogleContact(resource,checked){if(checked)state.selectedContacts.add(resource);else state.selectedContacts.delete(resource);$('importContactsBtn').disabled=state.selectedContacts.size===0;}
-function toggleAllContacts(checked){state.googleContacts.filter(c=>!c.alreadyImported).forEach(c=>checked?state.selectedContacts.add(c.resourceName):state.selectedContacts.delete(c.resourceName));filterGoogleContacts();}
-async function importSelectedContacts(){
-  const selected=state.googleContacts.filter(c=>state.selectedContacts.has(c.resourceName));
-  try{const result=await call('apiImportGoogleContacts',selected);state.selectedContacts.clear();state.googleContacts=await call('apiListGoogleContacts',$('googleContactSearch').value);renderGoogleContacts();renderImportedContacts(result.contacts);$('statContacts').textContent=result.contacts.length;alertUser(`${result.imported} contact(s) importé(s).`);}
-  catch(e){alertUser(e.message,'danger');}
+
+function updateContactRoleFilter(){
+  const select=$('contactFilterRole');
+  const current=select.value;
+  const roles=[...new Set(state.contacts.map(c=>c.role).filter(Boolean))].sort();
+  select.innerHTML='<option value="">Tous les rôles</option>'+roles.map(r=>`<option value="${esc(r)}">${esc(r)}</option>`).join('');
+  select.value=current;
 }
-async function loadImportedContacts(){try{renderImportedContacts(await call('apiListImportedContacts'));}catch(e){alertUser(e.message,'danger');}}
-function renderImportedContacts(list){
-  $('importedContactsTable').innerHTML=list.map(c=>`<tr><td>${esc(c.displayName)}</td><td>${esc(c.email)}</td><td>${esc(c.phone)}</td><td>${esc(c.organization)}</td><td class="small">${esc(String(c.importedAt||'').slice(0,10))}</td></tr>`).join('')||'<tr><td colspan="5" class="text-center text-secondary p-3">Aucun contact importé.</td></tr>';
+
+function renderContactsStats(){
+  const total=state.contacts.length;
+  const active=state.contacts.filter(c=>c.status==='active').length;
+  const pending=total-active;
+  $('contactStatTotal').textContent=total;
+  $('contactStatActive').textContent=active;
+  $('contactStatPending').textContent=pending;
 }
+
+function renderContactsTable(){
+  const q=($('contactFilterSearch').value||'').trim().toLowerCase();
+  const role=$('contactFilterRole').value||'';
+  const status=$('contactFilterStatus').value||'';
+  const filtered=state.contacts.filter(c=>{
+    const hay=(c.displayName+' '+c.abbreviation+' '+c.email+' '+c.role).toLowerCase();
+    if(q && !hay.includes(q)) return false;
+    if(role && c.role!==role) return false;
+    if(status && c.status!==status) return false;
+    return true;
+  });
+  $('contactCountBadge').textContent=`${filtered.length}/${state.contacts.length}`;
+  $('contactsUsersTable').innerHTML=filtered.map(c=>{
+    const abbr=esc(c.abbreviation||computeAbbreviation(c.displayName)||'USR');
+    return `<tr>
+      <td class="ps-3">
+        <div class="d-flex align-items-center gap-2">
+          <span class="user-initials-badge">${abbr}</span>
+          <div>
+            <span class="fw-semibold">${esc(c.displayName)}</span>
+            <span class="user-abbr-chip">${abbr}</span>
+          </div>
+        </div>
+      </td>
+      <td><a href="mailto:${esc(c.email)}" class="text-decoration-none">${esc(c.email)}</a></td>
+      <td><span class="role-chip">${esc(c.role||'Contributeur')}</span></td>
+      <td>${contactStatusBadge(c.status)}</td>
+      <td class="text-secondary small text-nowrap">${esc(String(c.importedAt||'').slice(0,10))}</td>
+      <td class="text-end pe-3 text-nowrap">
+        <button type="button" class="btn btn-warning btn-sm text-dark me-1" title="Modifier" onclick="editContactUser('${esc(c.id)}')"><i class="bi bi-pencil-fill"></i></button>
+        <button type="button" class="btn btn-danger btn-sm" title="Supprimer" onclick="deleteContactUser('${esc(c.id)}')"><i class="bi bi-trash-fill"></i></button>
+      </td>
+    </tr>`;
+  }).join('')||'<tr><td colspan="6" class="text-center text-secondary p-4">Aucun utilisateur trouvé.</td></tr>';
+}
+
+async function ensureGoogleContactsLoaded(){
+  if(state.googleContactsLoaded || state.googleContactsLoading) return;
+  state.googleContactsLoading=true;
+  $('googleContactsHint').textContent='Chargement de vos Google Contacts…';
+  try{
+    state.googleContacts=await call('apiListGoogleContacts','');
+    state.googleContactsLoaded=true;
+    $('googleContactsHint').textContent=`${state.googleContacts.length} contact(s) Google disponibles pour l’autocomplétion.`;
+    onContactFullNameInput();
+  }catch(e){
+    $('googleContactsHint').textContent='Autocomplétion Google Contacts indisponible ('+e.message+').';
+  }finally{
+    state.googleContactsLoading=false;
+  }
+}
+
+function openContactModal(c){
+  $('contactUserForm').reset();
+  $('contactUserId').value=c?c.id:'';
+  $('contactUserResourceName').value=c?(c.resourceName||''):'';
+  $('contactUserModalTitle').textContent=c?'Modifier l’utilisateur projet':'Nouvel utilisateur projet';
+  const abbrInput=$('contactAbbreviation');
+  delete abbrInput.dataset.manual;
+  $('googleContactsAutocomplete').classList.add('d-none');
+
+  if(c){
+    $('contactFullName').value=c.displayName||'';
+    abbrInput.value=(c.abbreviation||computeAbbreviation(c.displayName)).toUpperCase();
+    abbrInput.dataset.manual='1';
+    $('contactEmail').value=c.email||'';
+    const roleSelect=$('contactRole');
+    if(c.role && ![...roleSelect.options].some(o=>o.value===c.role)){
+      roleSelect.insertAdjacentHTML('beforeend',`<option value="${esc(c.role)}">${esc(c.role)}</option>`);
+    }
+    roleSelect.value=c.role||'Contributeur';
+    $('contactStatus').value=c.status||'active';
+  }else{
+    $('contactRole').value='Contributeur';
+    $('contactStatus').value='active';
+  }
+  contactUserModal().show();
+  ensureGoogleContactsLoaded();
+}
+
+function editContactUser(id){
+  const c=state.contacts.find(x=>String(x.id)===String(id));
+  if(c) openContactModal(c);
+}
+
+function onContactFullNameInput(){
+  const nameVal=$('contactFullName').value;
+  const abbrInput=$('contactAbbreviation');
+  if(!abbrInput.dataset.manual){
+    abbrInput.value=computeAbbreviation(nameVal);
+  }
+  const box=$('googleContactsAutocomplete');
+  const q=nameVal.trim().toLowerCase();
+  if(!q || !state.googleContacts.length){
+    box.classList.add('d-none');
+    return;
+  }
+  const matches=state.googleContacts.filter(gc=>
+    (gc.displayName+' '+gc.email+' '+gc.organization).toLowerCase().includes(q)
+  ).slice(0,8);
+  if(!matches.length){
+    box.classList.add('d-none');
+    return;
+  }
+  box.innerHTML=matches.map((gc,idx)=>`
+    <button type="button" class="list-group-item list-group-item-action py-2 px-3 text-start" onmousedown="selectGoogleContactSuggestion(${idx}, '${esc(q)}')">
+      <div class="fw-semibold small">${esc(gc.displayName)}</div>
+      <div class="text-secondary" style="font-size:.75rem">${esc(gc.email||'Sans e-mail')}${gc.organization?' · '+esc(gc.organization):''}</div>
+    </button>
+  `).join('');
+  box.classList.remove('d-none');
+}
+
+function selectGoogleContactSuggestion(idx, q){
+  const matches=state.googleContacts.filter(gc=>
+    (gc.displayName+' '+gc.email+' '+gc.organization).toLowerCase().includes(q)
+  ).slice(0,8);
+  const gc=matches[idx];
+  if(!gc) return;
+  $('contactFullName').value=gc.displayName||'';
+  $('contactUserResourceName').value=gc.resourceName||'';
+  if(gc.email) $('contactEmail').value=gc.email;
+  const abbrInput=$('contactAbbreviation');
+  if(!abbrInput.dataset.manual){
+    abbrInput.value=computeAbbreviation(gc.displayName);
+  }
+  $('googleContactsAutocomplete').classList.add('d-none');
+}
+
+document.addEventListener('click',e=>{
+  const box=$('googleContactsAutocomplete');
+  const input=$('contactFullName');
+  if(box && input && !box.contains(e.target) && e.target!==input){
+    box.classList.add('d-none');
+  }
+});
+
+async function saveContactUser(e){
+  e.preventDefault();
+  const btn=$('saveContactUserBtn');
+  btn.disabled=true;
+  try{
+    state.contacts=await call('apiSaveContact',{
+      id:$('contactUserId').value,
+      resourceName:$('contactUserResourceName').value,
+      displayName:$('contactFullName').value,
+      abbreviation:$('contactAbbreviation').value,
+      email:$('contactEmail').value,
+      role:$('contactRole').value,
+      status:$('contactStatus').value
+    });
+    contactUserModal().hide();
+    updateContactRoleFilter();
+    renderContactsStats();
+    renderContactsTable();
+    $('statContacts').textContent=state.contacts.length;
+    alertUser('Utilisateur enregistré.');
+  }catch(err){
+    alertUser(err.message,'danger');
+  }finally{
+    btn.disabled=false;
+  }
+}
+
+async function deleteContactUser(id){
+  const c=state.contacts.find(x=>String(x.id)===String(id));
+  if(!c || !confirm(`Supprimer l’utilisateur « ${c.displayName} » ?`)) return;
+  try{
+    state.contacts=await call('apiDeleteContact',id);
+    updateContactRoleFilter();
+    renderContactsStats();
+    renderContactsTable();
+    $('statContacts').textContent=state.contacts.length;
+    alertUser('Utilisateur supprimé.');
+  }catch(err){
+    alertUser(err.message,'danger');
+  }
+}
+
 document.addEventListener('DOMContentLoaded',()=>{initTheme();refreshApp();});
 </script>

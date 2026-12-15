@@ -20,5 +20,6 @@ function apiSaveEvent(payload) { return EventController.save(payload); }
 function apiDeleteEvent(eventId) { return EventController.remove(eventId); }
 
 function apiListGoogleContacts(query) { return ContactController.googleContacts(query || ''); }
-function apiImportGoogleContacts(people) { return ContactController.importSelected(people || []); }
 function apiListImportedContacts() { return ContactController.listImported(); }
+function apiSaveContact(payload) { return ContactController.save(payload); }
+function apiDeleteContact(id) { return ContactController.remove(id); }

@@ -1,5 +1,6 @@
 const ContactController = {
   googleContacts(query) { return ContactService.googleContacts(query); },
-  importSelected(people) { return ContactService.importSelected(people); },
-  listImported() { return ContactService.listImported(); }
+  listImported() { return ContactService.listImported(); },
+  save(payload) { return ContactService.save(payload || {}); },
+  remove(id) { return ContactService.remove(id); }
 };
